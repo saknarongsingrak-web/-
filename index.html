@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sritrang Dashboard v58</title>
+    
+    <!-- Core Frameworks -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- GIS & Export Libraries -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --st-purple: #9D4EDD; 
+            --st-purple-dark: #5A189A;
+            --st-green: #72EF36;  
+            --st-bg: #FDF2FF;     
+            --st-border: #E9D5FF;
+        }
+        
+        body { 
+            font-family: 'Sarabun', sans-serif; 
+            background-color: var(--st-bg); 
+            color: #1E293B; 
+            margin: 0; 
+            font-size: 11px;
+            overflow-x: hidden;
+        }
+
+        /* KPI Visual Style */
+        .kpi-label { 
+            font-weight: 900; 
+            border: 1px solid #000; 
+            padding: 2px 6px; 
+            font-size: 9px; 
+            width: 85px; 
+            display: inline-block;
+            background: #f8fafc;
+            color: var(--st-purple-dark);
+            text-transform: uppercase;
+        }
+        .kpi-value { 
+            font-weight: 900; 
+            border: 1px solid #000; 
+            padding: 2px 6px; 
+            font-size: 11px; 
+            width: 85px; 
+            display: inline-block; 
+            text-align: center; 
+            background: #fff;
+            color: #000;
+        }
+
+        /* Table Design */
+        .table-wrapper { 
+            width: 100%; 
+            overflow-x: auto; 
+            position: relative; 
+            border: 2px solid #000; 
+            border-radius: 8px; 
+            background: white;
+            box-shadow: 0 10px 15px -3px rgba(157, 78, 221, 0.1);
+        }
+        
+        .excel-table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+        
+        .excel-table th { 
+            background: var(--st-purple-dark); 
+            color: white; 
+            border: 1px solid #000;
+            padding: 4px 1px;
+            font-weight: 900;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            font-size: 8px;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        /* Sticky Columns - Fixed Background for color sync */
+        .sticky-col { position: sticky; z-index: 80; background: white; color: #000; }
+        .col-id   { left: 0;   width: 20px; border-right: 1px solid #000 !important; }
+        .col-del  { left: 20px; width: 20px; border-right: 1px solid #000 !important; }
+        .col-tag  { left: 40px; width: 65px; border-right: 1px solid #000 !important; }
+        .col-code { left: 105px; width: 52px; border-right: 2px solid #000 !important; color: var(--st-purple-dark); font-weight: 900; font-size: 9px; }
+        .col-name { left: 157px; width: 105px; border-right: 1px solid #000 !important; }
+        .col-dist { left: 262px; width: 55px; border-right: 1px solid #000 !important; }
+        .col-prov { left: 317px; width: 55px; border-right: 2px solid #000 !important; }
+
+        .excel-table td { 
+            background: white; 
+            color: #000; 
+            border: 1px solid #F3E8FF; 
+            padding: 1.5px 1px; 
+            font-weight: 900; 
+            overflow: hidden; 
+            text-overflow: ellipsis; 
+            white-space: nowrap; 
+        }
+        
+        /* Inputs */
+        .day-input { 
+            width: 100%; 
+            text-align: center; 
+            font-weight: 900; 
+            border: none; 
+            outline: none; 
+            background: transparent; 
+            height: 18px; 
+            font-size: 10.5px; 
+            color: #000; 
+        }
+        .day-input:focus { background-color: rgba(114, 239, 54, 0.3); }
+        .td-has-value { background-color: var(--st-green) !important; }
+        .sunday-cell { background: #E2E8F0 !important; } 
+
+        .btn-st-purple { background: var(--st-purple-dark); color: white; border-radius: 4px; font-weight: 900; border: 1px solid #000; transition: 0.1s; }
+        .btn-st-green { background: var(--st-green); color: #000; border-radius: 4px; font-weight: 900; border: 1px solid #000; }
+
+        .master-input { 
+            width: 100%; 
+            background: #fff; 
+            border: 1px solid #000; 
+            color: #000; 
+            padding: 2px 4px; 
+            border-radius: 4px; 
+            font-size: 10px;
+            font-weight: 900;
+        }
+
+        .tag-select {
+            width: 100%;
+            font-size: 9px;
+            font-weight: 900;
+            padding: 1px;
+            border-radius: 4px;
+            border: 1px solid #000;
+            background: #fff;
+            cursor: pointer;
+            text-align: center;
+        }
+        
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        #map-container { height: 75vh; width: 100%; border-radius: 8px; border: 2px solid #000; overflow: hidden; position: relative; }
+
+        .name-cell {
+            font-weight: 900 !important;
+            padding-left: 8px !important;
+            padding-right: 8px !important;
+            border-left: 4px solid #000 !important;
+            transition: background 0.2s, color 0.2s;
+        }
+    </style>
+</head>
+<body>
+    <div id="root" style="padding:16px;font-family:Sarabun,sans-serif;font-weight:700;color:#5A189A;">กำลังโหลด Sritrang Dashboard...</div>
+
+    <script>
+        (function(){
+            const showBootError = (message) => {
+                const el = document.getElementById('root');
+                if (!el) return;
+                el.innerHTML = `<div style="max-width:720px;margin:24px auto;padding:16px;border:2px solid #000;background:#fff;border-radius:8px;color:#111;font-family:Sarabun,sans-serif;">
+                    <div style="font-size:20px;font-weight:900;color:#C9184A;">โหลดหน้าไม่สำเร็จ</div>
+                    <div style="margin-top:8px;font-weight:700;">${message}</div>
+                    <div style="margin-top:8px;font-size:12px;">ตรวจสอบอินเทอร์เน็ต/Firewall (CDN React, Babel, Tailwind, Leaflet) แล้วรีเฟรชอีกครั้ง</div>
+                </div>`;
+            };
+
+            window.addEventListener('error', function(event) {
+                const msg = event && event.message ? event.message : 'เกิดข้อผิดพลาดขณะโหลดสคริปต์';
+                if (msg.includes('React is not defined') || msg.includes('Babel') || msg.includes('XLSX') || msg.includes('L is not defined')) {
+                    showBootError(msg);
+                }
+            });
+
+            window.addEventListener('unhandledrejection', function(event) {
+                const msg = event && event.reason ? String(event.reason) : 'เกิดข้อผิดพลาดแบบ Promise';
+                showBootError(msg);
+            });
+
+            window.__showBootError = showBootError;
+        })();
+    </script>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect, useRef } = React;
+
+        const App = () => {
+            const [view, setView] = useState('supplier');
+            const [dataStore, setDataStore] = useState({ supplier: {}, farmer: {} });
+            const [dbStore, setDbStore] = useState({ supplier: {}, farmer: {} });
+            const [annualTags, setAnnualTags] = useState({});
+            const [config, setConfig] = useState({ workingDays: 25, planMonth: 1000, currentMonth: 2, year: 2026, showDays: 31 });
+            const [headerInfo, setHeaderInfo] = useState({ station: 'ศรีตรังแอโกรอินดัสทรี', unit: 'ST-2026', rm: 'MANAGER' });
+            const [summaryYear, setSummaryYear] = useState(2026);
+            
+            const [newEntry, setNewEntry] = useState({ vendorCode: '', sendor: '', district: '', province: '', capaM: '', lastM: '', planM: '', phone: '', location: '' });
+            const [supplyMapObj, setSupplyMapObj] = useState({});
+            const [geoData, setGeoData] = useState(null);
+            
+            const leafletMap = useRef(null);
+            const geoLayer = useRef(null);
+
+            const monthKey = `${config.year}-${config.currentMonth}`;
+            const years = Array.from({length: 12}, (_, i) => 2025 + i);
+
+            const isSunday = (day) => {
+                const date = new Date(config.year, config.currentMonth - 1, day);
+                return date.getDay() === 0;
+            };
+
+            const getColorHex = (c) => ({
+                white: '#FFFFFF', 
+                purple: '#7B2CBF', 
+                yellow: '#FFD60A', 
+                green: '#2D6A4F', 
+                red: '#C9184A', 
+                brown: '#78350F'
+            }[c] || '#FFFFFF');
+
+            const getTextColor = (c) => ({
+                white: '#000000', 
+                purple: '#FFFFFF', 
+                yellow: '#000000', 
+                green: '#FFFFFF', 
+                red: '#FFFFFF', 
+                brown: '#FFFFFF'
+            }[c] || '#000000');
+
+            const getTagColor = (c) => getColorHex(c);
+
+            // Metadata Lookup: สแกนหาข้อมูลที่สมบูรณ์จากทุกงวดเดือน
+            const getVendorMetadata = (type, code) => {
+                if (!code) return null;
+                let master = (dbStore[type]?.[monthKey] || []).find(v => v.vendorCode === code);
+                if (master && master.district && master.province) return master;
+                
+                for (let key in dbStore[type]) {
+                    let found = dbStore[type][key].find(v => v.vendorCode === code);
+                    if (found && found.district) return found;
+                }
+                
+                const otherType = type === 'supplier' ? 'farmer' : 'supplier';
+                for (let key in dbStore[otherType]) {
+                    let found = dbStore[otherType][key].find(v => v.vendorCode === code);
+                    if (found && found.district) return found;
+                }
+                return master;
+            };
+
+            const setGlobalVendorColor = (type, code, color) => {
+                const nd = {...dbStore};
+                for (let key in nd[type]) {
+                    nd[type][key] = nd[type][key].map(v => v.vendorCode === code ? {...v, color} : v);
+                }
+                setDbStore(nd);
+            };
+
+            const kpi = useMemo(() => {
+                const rows = dataStore[view]?.[monthKey] || [];
+                const totalAcc = rows.reduce((a, b) => a + (b.days?.reduce((sum, val) => sum + (parseFloat(val) || 0), 0) || 0), 0);
+                
+                const activeRows = rows.filter(r => (r.days?.reduce((sum, d) => sum + (parseFloat(d) || 0), 0) || 0) > 0);
+                const deliveryCount = activeRows.length;
+                
+                let totalDailyInstances = 0;
+                for (let i = 0; i < 31; i++) {
+                    totalDailyInstances += rows.filter(r => (parseFloat(r.days?.[i]) || 0) > 0).length;
+                }
+                const workingDays = parseFloat(config.workingDays) || 1;
+                const activeDailyAvg = Math.ceil(totalDailyInstances / workingDays);
+                
+                const sizes = { L: 0, M: 0, S: 0 };
+                activeRows.forEach(r => {
+                    const master = getVendorMetadata(view, r.vendorCode);
+                    const p = master ? parseFloat(master.planM) || 0 : 0;
+                    if (p >= 100) sizes.L++;
+                    else if (p > 20) sizes.M++;
+                    else sizes.S++;
+                });
+
+                const totalSup = rows.length || 1;
+                return {
+                    totalAcc, plan: parseFloat(config.planMonth) || 0,
+                    delivery: deliveryCount, activeSup: activeDailyAvg,
+                    totalSup: rows.length, sizes,
+                    pDelivery: ((deliveryCount / totalSup) * 100).toFixed(1),
+                    pActive: ((activeDailyAvg / totalSup) * 100).toFixed(1)
+                };
+            }, [dataStore, dbStore, view, monthKey, config.planMonth, config.workingDays]);
+
+            const masterPlanSum = useMemo(() => {
+                return (dbStore[view]?.[monthKey] || []).reduce((sum, v) => sum + (parseFloat(v.planM) || 0), 0);
+            }, [dbStore, view, monthKey]);
+
+            const annualList = useMemo(() => {
+                if (view !== 'summary') return [];
+                const map = new Map();
+                ['supplier', 'farmer'].forEach(type => {
+                    for (let m = 1; m <= 12; m++) {
+                        const mKey = `${summaryYear}-${m}`;
+                        const rows = dataStore[type]?.[mKey] || [];
+                        const dbs = dbStore[type]?.[mKey] || [];
+                        rows.forEach(row => {
+                            const key = `${type}-${row.vendorCode}`;
+                            if (!map.has(key)) {
+                                const masterInfo = getVendorMetadata(type, row.vendorCode) || row;
+                                map.set(key, { ...masterInfo, typeShort: type === 'supplier' ? 'V' : 'F', monthly: Array(13).fill(0), planYear: 0 });
+                            }
+                            const totalM = row.days?.reduce((a, b) => (parseFloat(a) || 0) + (parseFloat(b) || 0), 0) || 0;
+                            map.get(key).monthly[m] = totalM;
+                            const monthlyDb = dbs.find(v => v.vendorCode === row.vendorCode);
+                            if (monthlyDb) map.get(key).planYear += (parseFloat(monthlyDb.planM) || 0);
+                        });
+                    }
+                });
+                return Array.from(map.values()).map(d => ({ 
+                    ...d, 
+                    total: d.monthly.reduce((a, b) => a + b, 0), 
+                    color: annualTags[`${d.typeShort}-${d.vendorCode}`] || d.color || 'white', 
+                    pAct: d.planYear > 0 ? ((d.monthly.reduce((a, b) => a + b, 0) / d.planYear) * 100).toFixed(1) : 0 
+                })).sort((a, b) => b.total - a.total);
+            }, [dataStore, dbStore, annualTags, summaryYear, view]);
+
+            const sortedRows = useMemo(() => {
+                const rows = dataStore[view]?.[monthKey] || [];
+                return [...rows].sort((a, b) => {
+                    const totalA = a.days?.reduce((sum, d) => sum + (parseFloat(d) || 0), 0) || 0;
+                    const totalB = b.days?.reduce((sum, d) => sum + (parseFloat(d) || 0), 0) || 0;
+                    return totalB - totalA;
+                });
+            }, [dataStore, view, monthKey]);
+
+            // แผนที่ระบบอัจฉริยะ: ตรวจสอบและทำลายตัวเก่าก่อนสร้างตัวใหม่
+            useEffect(() => {
+                if (view === 'supply_map') {
+                    const timer = setTimeout(() => {
+                        const mapEl = document.getElementById('gis-map');
+                        if (mapEl) {
+                            if (leafletMap.current) {
+                                leafletMap.current.remove();
+                                leafletMap.current = null;
+                            }
+                            leafletMap.current = L.map('gis-map').setView([13.7367, 100.5231], 6);
+                            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                attribution: '© OpenStreetMap contributors'
+                            }).addTo(leafletMap.current);
+                        }
+                    }, 200);
+                    return () => {
+                        clearTimeout(timer);
+                        if (leafletMap.current) {
+                            leafletMap.current.remove();
+                            leafletMap.current = null;
+                        }
+                    };
+                }
+            }, [view]);
+
+            // อัปเดตข้อมูล GeoJSON และสีพื้นที่เมื่อข้อมูลเปลี่ยน
+            useEffect(() => {
+                if (view === 'supply_map' && geoData && leafletMap.current) {
+                    if (geoLayer.current) leafletMap.current.removeLayer(geoLayer.current);
+                    
+                    geoLayer.current = L.geoJSON(geoData, {
+                        style: (feature) => {
+                            const code = String(feature.properties.code || feature.properties.รหัส || feature.properties.tam_code || "").trim();
+                            const val = supplyMapObj[code]?.v || 0;
+                            return {
+                                fillOpacity: val > 0 ? 0.8 : 0.2,
+                                fillColor: val > 500 ? '#10B981' : val > 100 ? '#72EF36' : val > 0 ? '#9D4EDD' : '#CBD5E1',
+                                color: '#334155',
+                                weight: 1.5
+                            };
+                        },
+                        onEachFeature: (feature, layer) => {
+                            const code = String(feature.properties.code || feature.properties.รหัส || feature.properties.tam_code || "").trim();
+                            const val = supplyMapObj[code]?.v || 0;
+                            const name = feature.properties.name || feature.properties.ชื่อ || feature.properties.ADM3_TH || "ไม่ระบุชื่อ";
+                            layer.bindPopup(`<div class="font-black text-xs"><b>${name}</b><br/><span class="text-purple-700">รหัส: ${code}</span><br/><span class="text-emerald-700">ส่งมอบสะสม: ${val.toLocaleString()} ตัน</span></div>`);
+                        }
+                    }).addTo(leafletMap.current);
+
+                    const bounds = geoLayer.current.getBounds();
+                    if (bounds.isValid()) leafletMap.current.fitBounds(bounds);
+                }
+            }, [geoData, supplyMapObj, view]);
+
+            // ฟังก์ชัน Sync Supply ที่รองรับ JSON และความยืดหยุ่นของชื่อคอลัมน์
+            const handleMultiExcelSync = (files) => {
+                if(!files.length) return;
+                Array.from(files).forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const fileName = file.name.toLowerCase();
+                        try {
+                            if (fileName.endsWith('.json') || fileName.endsWith('.geojson')) {
+                                const json = JSON.parse(new TextDecoder().decode(e.target.result));
+                                const newBatch = {};
+                                const items = json.features ? json.features.map(f => f.properties) : (Array.isArray(json) ? json : [json]);
+                                items.forEach(item => {
+                                    const findKey = (keys) => Object.keys(item).find(k => keys.some(p => k.toString().toLowerCase().includes(p)));
+                                    const codeKey = findKey(['รหัส', 'code', 'tam_code', 'adm3_pcode']);
+                                    const valKey = findKey(['ตัน', 'qty', 'ton', 'น้ำหนัก', 'total', 'actual']);
+                                    const nameKey = findKey(['ชื่อ', 'name', 'ตำบล', 'adm3_th']);
+                                    const code = String(item[codeKey] || "").trim().replace('TH', '');
+                                    if (code) newBatch[code] = { v: parseFloat(item[valKey] || 0), th: item[nameKey] || "" };
+                                });
+                                setSupplyMapObj(prev => ({...prev, ...newBatch}));
+                            } else {
+                                const data = new Uint8Array(e.target.result);
+                                const workbook = XLSX.read(data, { type: 'array' });
+                                workbook.SheetNames.forEach(sheetName => {
+                                    const sheet = workbook.Sheets[sheetName];
+                                    const json = XLSX.utils.sheet_to_json(sheet);
+                                    const newBatch = {};
+                                    json.forEach(row => {
+                                        const findKey = (keys) => Object.keys(row).find(k => keys.some(p => k.toString().toLowerCase().includes(p)));
+                                        const codeKey = findKey(['รหัส', 'code', 'tam_code']);
+                                        const valKey = findKey(['ตัน', 'qty', 'ton', 'น้ำหนัก', 'total']);
+                                        const code = String(row[codeKey] || "").trim().replace('TH', '');
+                                        const ton = parseFloat(row[valKey] || 0);
+                                        if (code) newBatch[code] = { v: ton, th: row[findKey(['ชื่อ', 'name'])] || "" };
+                                    });
+                                    setSupplyMapObj(prev => ({...prev, ...newBatch}));
+                                });
+                            }
+                        } catch (err) {
+                            console.error("File processing error:", fileName, err);
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+            };
+
+            const runQuickDemo = () => {
+                const demoDb = [
+                    { vendorCode: 'SUP001', sendor: 'บริษัทศรีตรัง ทดสอบ 1', district: 'หาดใหญ่', province: 'สงขลา', capaM: 180, lastM: 95, planM: 120, phone: '081-111-1111', location: '', color: 'purple' },
+                    { vendorCode: 'SUP002', sendor: 'ร้านยางทดสอบ 2', district: 'เมือง', province: 'ตรัง', capaM: 90, lastM: 44, planM: 60, phone: '082-222-2222', location: '', color: 'green' },
+                    { vendorCode: 'FAR001', sendor: 'เกษตรกรตัวอย่าง A', district: 'ทุ่งสง', province: 'นครศรีธรรมราช', capaM: 40, lastM: 18, planM: 30, phone: '083-333-3333', location: '', color: 'yellow' }
+                ];
+
+                const supplierRows = [
+                    { id: Date.now() + 1, vendorCode: 'SUP001', sendor: 'บริษัทศรีตรัง ทดสอบ 1', district: 'หาดใหญ่', province: 'สงขลา', days: [6, 8, 0, 5, 0, 0, 4, 9, 0, 7, ...Array(21).fill(0)] },
+                    { id: Date.now() + 2, vendorCode: 'SUP002', sendor: 'ร้านยางทดสอบ 2', district: 'เมือง', province: 'ตรัง', days: [2, 0, 3, 0, 2, 1, 0, 0, 4, 3, ...Array(21).fill(0)] }
+                ];
+
+                const farmerRows = [
+                    { id: Date.now() + 3, vendorCode: 'FAR001', sendor: 'เกษตรกรตัวอย่าง A', district: 'ทุ่งสง', province: 'นครศรีธรรมราช', days: [1, 0, 2, 0, 1, 0, 0, 3, 0, 1, ...Array(21).fill(0)] }
+                ];
+
+                setDbStore(prev => ({
+                    ...prev,
+                    supplier: { ...(prev.supplier || {}), [monthKey]: demoDb.filter(v => v.vendorCode.startsWith('SUP')) },
+                    farmer: { ...(prev.farmer || {}), [monthKey]: demoDb.filter(v => v.vendorCode.startsWith('FAR')) }
+                }));
+
+                setDataStore(prev => ({
+                    ...prev,
+                    supplier: { ...(prev.supplier || {}), [monthKey]: supplierRows },
+                    farmer: { ...(prev.farmer || {}), [monthKey]: farmerRows }
+                }));
+
+                setSupplyMapObj({
+                    '930101': { v: 220, th: 'ทับเที่ยง' },
+                    '901101': { v: 550, th: 'คอหงส์' },
+                    '801301': { v: 80, th: 'ปากแพรก' }
+                });
+            };
+
+            const clearQuickDemo = () => {
+                setDataStore({ supplier: {}, farmer: {} });
+                setDbStore({ supplier: {}, farmer: {} });
+                setSupplyMapObj({});
+                setAnnualTags({});
+            };
+
+            return (
+                <div className="p-2 max-w-[2800px] mx-auto min-h-screen space-y-2">
+                    {/* Header Nav */}
+                    <div className="flex flex-col md:flex-row justify-between items-center gap-2 bg-white p-2 rounded-lg border border-purple-200 shadow-sm relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-[#72EF36] via-[#9D4EDD] to-[#72EF36]"></div>
+                        <div className="flex items-center gap-3">
+                            <div className="bg-purple-900 text-white font-black px-3 py-1 rounded-lg text-lg shadow-sm border border-black">ST</div>
+                            <h1 className="text-lg font-black text-slate-800 uppercase italic" style={{color: 'var(--st-purple-dark)'}}>Sritrang Dashboard</h1>
+                            <div className="bg-purple-50 p-1 rounded-lg flex gap-1 border border-purple-200 ml-4 shadow-inner">
+                                {['supplier', 'farmer', 'summary', 'supply_map'].map(v => (
+                                    <button key={v} onClick={() => setView(v)} className={`px-4 py-1 rounded-md text-[10px] font-black transition-all ${view === v ? 'bg-purple-900 text-white shadow-md' : 'text-purple-400 hover:bg-white'}`}>
+                                        {v === 'supplier' ? 'ผู้ขาย' : v === 'farmer' ? 'เกษตรกร' : v === 'summary' ? 'สรุปปี' : 'แผนที่'}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="flex bg-white border border-gray-300 p-1 rounded-lg text-[10px] shadow-sm font-black">
+                                <div className="flex flex-col px-2 border-r border-gray-200"><label className="text-purple-900 uppercase text-[8px]">Station</label><input className="outline-none w-32 bg-transparent" value={headerInfo.station} onChange={e=>setHeaderInfo({...headerInfo, station:e.target.value})} /></div>
+                                <div className="flex flex-col px-2"><label className="text-purple-900 uppercase text-[8px]">Unit</label><input className="outline-none w-16 text-center text-purple-900 bg-transparent" value={headerInfo.unit} onChange={e=>setHeaderInfo({...headerInfo, unit:e.target.value})} /></div>
+                            </div>
+                            <div className="flex items-center gap-1 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1">
+                                <span className="text-[8px] font-black text-amber-700 uppercase">Dev Quick Test</span>
+                                <button onClick={runQuickDemo} className="px-2 py-1 rounded bg-amber-400 text-black border border-black text-[9px] font-black">Load Demo</button>
+                                <button onClick={clearQuickDemo} className="px-2 py-1 rounded bg-white text-slate-700 border border-slate-300 text-[9px] font-black">Clear</button>
+                                <button onClick={() => setView('supplier')} className="px-2 py-1 rounded bg-white text-purple-700 border border-purple-200 text-[9px] font-black">Supplier</button>
+                                <button onClick={() => setView('summary')} className="px-2 py-1 rounded bg-white text-purple-700 border border-purple-200 text-[9px] font-black">Summary</button>
+                                <button onClick={() => setView('supply_map')} className="px-2 py-1 rounded bg-white text-purple-700 border border-purple-200 text-[9px] font-black">Map</button>
+                            </div>
+                            <button className="bg-emerald-600 text-white px-4 py-1.5 rounded-lg font-black text-[10px] shadow-sm border border-black hover:bg-emerald-700 active:scale-95">EXCEL EXPORT</button>
+                        </div>
+                    </div>
+
+                    {(view === 'supplier' || view === 'farmer') && (
+                        <>
+                            {/* KPI Strip */}
+                            <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-lg border border-purple-100 shadow-sm">
+                                <div className="flex flex-wrap gap-1">
+                                    <span className="kpi-label">W.Days</span><input className="kpi-value outline-none font-num" type="number" value={config.workingDays} onChange={e=>setConfig({...config, workingDays: e.target.value})}/>
+                                    <span className="kpi-label" style={{background:'#fdf2ff'}}>Plan (T)</span><span className="kpi-value text-blue-800 font-black font-num">{kpi.plan.toLocaleString()}</span>
+                                    <span className="kpi-label" style={{background:'#f0fdf4'}}>Actual</span><span className="kpi-value font-num">{kpi.totalAcc.toLocaleString()}</span>
+                                    <span className="kpi-label" style={{background:'#fef9c3'}}>% Plan</span><span className="kpi-value text-emerald-700 font-num">{((kpi.totalAcc/(kpi.plan || 1))*100).toFixed(1)}%</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1 ml-4 border-l border-gray-100 pl-4">
+                                    <span className="kpi-label">Total Sup</span><span className="kpi-value font-num">{kpi.totalSup}</span>
+                                    <span className="kpi-label">Delivery</span><span className="kpi-value font-num">{kpi.delivery}</span>
+                                    <span className="kpi-label">Active</span><span className="kpi-value font-num">{kpi.activeSup}</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1 ml-4 border-l border-gray-100 pl-4">
+                                    <span className="kpi-label bg-red-50">Size L</span><span className="kpi-value font-num">{kpi.sizes.L}</span>
+                                    <span className="kpi-label bg-orange-50">Size M</span><span className="kpi-value font-num">{kpi.sizes.M}</span>
+                                    <span className="kpi-label bg-emerald-50">Size S</span><span className="kpi-value font-num">{kpi.sizes.S}</span>
+                                </div>
+                                <div className="ml-auto flex items-center gap-2">
+                                    <label className="text-[9px] font-black uppercase text-purple-900 font-num">งวด:</label>
+                                    <select className="bg-purple-50 border border-purple-300 px-2 py-0.5 rounded text-purple-900 font-black text-[10px] outline-none" value={config.currentMonth} onChange={e=>setConfig({...config, currentMonth: parseInt(e.target.value)})}>{[1,2,3,4,5,6,7,8,9,10,11,12].map(m => <option key={m} value={m}>เดือน {m}</option>)}</select>
+                                    <select className="bg-purple-50 border border-purple-300 px-2 py-0.5 rounded text-purple-900 font-black text-[10px] outline-none" value={config.year} onChange={e=>setConfig({...config, year: parseInt(e.target.value)})}>{years.map(y => <option key={y} value={y}>ปี {y}</option>)}</select>
+                                    <input className="bg-purple-50 border border-purple-300 px-2 py-0.5 w-10 text-center font-black text-purple-900 rounded outline-none font-num" type="number" value={config.showDays} onChange={e=>setConfig({...config, showDays: parseInt(e.target.value)||1})} />
+                                </div>
+                            </div>
+
+                            {/* Tracking Table */}
+                            <div className="table-wrapper">
+                                <div className="overflow-x-auto max-h-[55vh]">
+                                    <table className="excel-table">
+                                        <thead>
+                                            <tr>
+                                                <th className="sticky-col col-id">#</th>
+                                                <th className="sticky-col col-del">X</th>
+                                                <th className="sticky-col col-tag">Tag</th>
+                                                <th className="sticky-col col-code">รหัส</th>
+                                                <th className="sticky-col col-name text-left px-2">ชื่อผู้ส่งมอบ</th>
+                                                <th className="sticky-col col-dist text-left px-2">อำเภอ</th>
+                                                <th className="sticky-col col-prov text-left px-2">จังหวัด</th>
+                                                <th className="w-16" style={{background: 'var(--st-green)', color: '#000'}}>ACT/M</th>
+                                                {Array.from({length: config.showDays}).map((_, i) => (
+                                                    <th key={i} className={`w-[2.2%] text-[8px] ${isSunday(i+1) ? 'sunday-cell' : ''}`}>{i+1}</th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {sortedRows.map((row, idx) => {
+                                                const master = getVendorMetadata(view, row.vendorCode) || row;
+                                                const bgColor = getColorHex(master.color);
+                                                const txtColor = getTextColor(master.color);
+                                                return (
+                                                    <tr key={row.id}>
+                                                        <td className="text-center font-bold text-slate-300 sticky-col col-id">{idx+1}</td>
+                                                        <td className="text-center sticky-col col-del"><button onClick={() => {const nd = {...dataStore}; nd[view][monthKey] = (dataStore[view][monthKey] || []).filter(r => r.id !== row.id); setDataStore(nd);}} className="text-red-400 font-black">✕</button></td>
+                                                        <td className="sticky-col col-tag p-1">
+                                                            <select className="tag-select" value={master.color || 'white'} onChange={(e) => setGlobalVendorColor(view, row.vendorCode, e.target.value)}>
+                                                                <option value="white">⚪ ขาว</option><option value="purple">🟣 ม่วง</option><option value="yellow">🟡 เหลือง</option><option value="green">🟢 เขียว</option><option value="red">🔴 แดง</option><option value="brown">🟤 น้ำตาล</option>
+                                                            </select>
+                                                        </td>
+                                                        <td className="sticky-col col-code font-black italic">
+                                                            <select className="w-full bg-transparent font-black outline-none border-none text-[10px] text-purple-900 font-num" value={row.vendorCode} onChange={e => {
+                                                                const v = getVendorMetadata(view, e.target.value); if(!v) return;
+                                                                const nd = {...dataStore}; nd[view][monthKey] = (dataStore[view][monthKey] || []).map(r => r.id === row.id ? {...r, ...v} : r); setDataStore(nd);
+                                                            }}><option value="">-รหัส-</option>{(dbStore[view]?.[monthKey] || []).map(v => <option key={v.vendorCode} value={v.vendorCode}>{v.vendorCode}</option>)}</select>
+                                                        </td>
+                                                        <td style={{backgroundColor: bgColor, color: txtColor}} className="sticky-col col-name name-cell transition-all font-black text-[10.5px]">{row.sendor}</td>
+                                                        <td className="sticky-col col-dist px-2 text-slate-800 font-bold text-[9px]">{row.district}</td>
+                                                        <td className="sticky-col col-prov px-2 text-slate-800 font-bold text-[9px]">{row.province}</td>
+                                                        <td className="text-right font-black bg-emerald-50 text-emerald-800 px-1 text-xs font-num">{(row.days?.reduce((a,b)=>a+b,0) || 0).toLocaleString()}</td>
+                                                        {Array.from({length: config.showDays}).map((_, i) => (
+                                                            <td key={i} className={`p-0 border-x border-gray-100 ${isSunday(i+1) && !row.days[i] ? 'sunday-cell' : ''} ${row.days[i] > 0 ? 'td-has-value shadow-inner' : ''}`}>
+                                                                <input type="number" className="day-input font-num" value={row.days[i] || ''} onFocus={(e) => e.target.select()} onChange={e => {
+                                                                    const nd = {...dataStore}; nd[view][monthKey] = (dataStore[view][monthKey] || []).map(r => r.id === row.id ? {...r, days: r.days.map((val, di) => di === i ? (parseFloat(e.target.value) || 0) : val)} : r); setDataStore(nd);
+                                                                }} />
+                                                            </td>
+                                                        ))}
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <button onClick={() => {const nd = {...dataStore}; if(!nd[view][monthKey]) nd[view][monthKey] = []; nd[view][monthKey] = [...nd[view][monthKey], { id: Date.now(), vendorCode: '', sendor: '', district: '', province: '', days: Array(31).fill(0) }]; setDataStore(nd);}} className="w-full py-2 bg-purple-100 text-purple-900 font-black text-xs hover:bg-black hover:text-white transition-all uppercase border-t border-black tracking-widest">+ เพิ่มรายการส่งมอบประจำวัน</button>
+                            </div>
+
+                            {/* Vendor Database Section */}
+                            <div className="bg-white rounded-lg border-2 border-black border-t-[10px] border-t-[#5A189A] p-4 shadow-md">
+                                <div className="flex justify-between items-center mb-3">
+                                    <div className="flex items-center gap-4">
+                                        <h2 className="text-lg font-black italic underline decoration-emerald-500 decoration-4 uppercase">Vendor Database</h2>
+                                        <div className="bg-emerald-50 px-3 py-1 rounded border border-emerald-500 flex items-center gap-3">
+                                            <span className="text-[9px] font-black text-emerald-700 uppercase font-num">TOTAL PLAN:</span>
+                                            <span className="text-lg font-black text-emerald-900 font-num">{masterPlanSum.toLocaleString()}</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button className="text-purple-400 px-3 py-1 rounded border border-purple-100 font-black text-[9px] uppercase shadow-sm active:scale-95">Copy Master</button>
+                                        <button className="btn-st-purple px-4 py-1 text-[9px] uppercase shadow-sm active:scale-95">Paste Master</button>
+                                    </div>
+                                </div>
+                                <table className="excel-table w-full">
+                                    <thead>
+                                        <tr>
+                                            <th className="w-12">Action</th><th className="w-16 font-num">รหัส</th><th className="text-left px-2 w-[140px]">ชื่อผู้ส่งมอบ</th><th className="!bg-[#5A189A]">อำเภอ</th><th className="!bg-[#5A189A]">จังหวัด</th><th className="w-12 font-num">Capa</th><th className="bg-purple-900 text-white w-16 font-num">Last M</th><th className="w-20 font-num">โทร</th><th className="!bg-[#5A189A] w-20 font-num">เป้าหมาย</th>
+                                        </tr>
+                                        <tr className="bg-slate-100">
+                                            <td className="text-center p-1"><button onClick={() => {
+                                                if(!newEntry.vendorCode || !newEntry.sendor) return alert("กรุณาระบุรหัสและชื่อ!");
+                                                const nd = {...dbStore}; if(!nd[view]) nd[view]={}; if(!nd[view][monthKey]) nd[view][monthKey]=[];
+                                                nd[view][monthKey] = [{...newEntry, color:'white'}, ...nd[view][monthKey]]; setDbStore(nd);
+                                                setNewEntry({vendorCode:'', sendor:'', district:'', province:'', capaM:'', lastM:'', planM:'', phone:'', location:''});
+                                            }} className="bg-emerald-600 text-white px-3 py-1 rounded font-black text-[9px] uppercase shadow-sm active:scale-90 border border-black">+ ADD</button></td>
+                                            <td><input className="master-input font-black uppercase text-center font-num" value={newEntry.vendorCode} onChange={e=>setNewEntry({...newEntry, vendorCode:e.target.value})}/></td>
+                                            <td><input className="master-input font-black" value={newEntry.sendor} onChange={e=>setNewEntry({...newEntry, sendor:e.target.value})}/></td>
+                                            <td><input className="master-input" value={newEntry.district} onChange={e=>setNewEntry({...newEntry, district:e.target.value})}/></td>
+                                            <td><input className="master-input" value={newEntry.province} onChange={e=>setNewEntry({...newEntry, province:e.target.value})}/></td>
+                                            <td><input type="number" className="master-input font-num" value={newEntry.capaM} onChange={e=>setNewEntry({...newEntry, capaM:e.target.value})}/></td>
+                                            <td><input type="number" className="master-input bg-purple-50 font-black font-num" value={newEntry.lastM} onChange={e=>setNewEntry({...newEntry, lastM:e.target.value})}/></td>
+                                            <td><input className="master-input font-num" value={newEntry.phone} onChange={e=>setNewEntry({...newEntry, phone:e.target.value})}/></td>
+                                            <td><input type="number" className="master-input bg-emerald-50 font-black font-num" value={newEntry.planM} onChange={e=>setNewEntry({...newEntry, planM:e.target.value})}/></td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(dbStore[view]?.[monthKey] || []).map((v, i) => (
+                                            <tr key={i}>
+                                                <td className="text-center"><button onClick={()=>{const nd={...dbStore}; nd[view][monthKey].splice(i,1); setDbStore(nd);}} className="text-slate-300 hover:text-red-500 font-black">🗑</button></td>
+                                                <td className="font-black italic text-purple-900 text-center uppercase text-[10px] font-num">{v.vendorCode}</td>
+                                                <td className="name-cell text-[10.5px] font-black">{v.sendor}</td>
+                                                <td className="text-center font-bold text-slate-800 text-[9px]">{v.district}</td><td className="text-center font-bold text-slate-800 text-[9px]">{v.province}</td>
+                                                <td className="text-center text-slate-400 italic text-[8px] font-num">{v.capaM}</td>
+                                                <td className="text-center text-purple-900 bg-purple-50/50 font-black font-num">{v.lastM}</td>
+                                                <td className="text-center font-bold text-slate-800 text-[9px] font-num">{v.phone}</td>
+                                                <td className="text-right bg-green-50 px-2 font-black text-green-700 text-[11px] font-num border-l border-green-200">{Number(v.planM).toLocaleString()}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
+
+                    {view === 'summary' && (
+                        /* Annual Summary */
+                        <div className="bg-white rounded-lg border-2 border-black p-4 shadow-sm overflow-x-auto relative min-h-[70vh]">
+                            <h2 className="text-lg font-black text-slate-800 italic underline decoration-purple-500 decoration-4 uppercase tracking-tight mb-4 font-num">Annual Summary ประจำปี {summaryYear}</h2>
+                            <table className="excel-table w-full">
+                                <thead>
+                                    <tr>
+                                        <th className="w-10">Rank</th><th className="w-14">Tag</th><th className="w-18">รหัส</th><th className="text-left px-2 w-[140px]">ชื่อผู้ส่งมอบ</th><th className="w-20">อำเภอ</th><th className="w-20">จังหวัด</th><th className="w-22 font-num">โทร</th><th className="!bg-purple-900 text-white w-20 font-num">เป้าเป้ารวม</th><th className="!bg-emerald-600 text-white w-20 font-num">รวมจริงปี</th><th className="!bg-st-green text-black w-14 font-num">%Act</th>
+                                        {[1,2,3,4,5,6,7,8,9,10,11,12].map(m => <th key={m} className="w-14 text-[8px] font-num">{m}</th>)}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {annualList.map((row, idx) => {
+                                        const bgColor = getColorHex(row.color);
+                                        const txtColor = getTextColor(row.color);
+                                        return (
+                                            <tr key={idx}>
+                                                <td className="text-center font-black bg-slate-50 italic text-md text-slate-300 font-num border-r">{idx+1}</td>
+                                                <td className="flex flex-wrap justify-center gap-0.5 py-1">
+                                                    {['white', 'purple', 'yellow', 'green', 'red', 'brown'].map(c => (
+                                                        <button key={c} onClick={() => setAnnualTags(prev => ({...prev, [`${row.typeShort}-${row.vendorCode}`]: c}))} className="tag-dot !w-2.5 !h-2.5 rounded-full" style={{backgroundColor:getTagColor(c), border: row.color===c?'1.5px solid #000':'0.5px solid #ccc'}}/>
+                                                    ))}
+                                                </td>
+                                                <td className="text-center italic font-black text-purple-900 uppercase text-[9px] font-num">{row.vendorCode}</td>
+                                                <td style={{backgroundColor: bgColor, color: txtColor}} className="name-cell text-[10px] transition-all font-black border-l-4 border-black">{row.sendor}</td>
+                                                <td className="text-slate-800 font-bold text-[9px] text-center">{row.district || '-'}</td>
+                                                <td className="text-slate-800 font-bold text-[9px] text-center">{row.province || '-'}</td>
+                                                <td className="text-center text-[9px] font-bold text-slate-900 font-num">{row.phone || '-'}</td>
+                                                <td className="text-right font-black bg-purple-50 text-purple-900 px-2 font-num">{(row.planYear || 0).toLocaleString()}</td>
+                                                <td className="text-right font-black bg-green-50 text-green-700 text-lg px-2 font-num border-x">{(row.total || 0).toLocaleString()}</td>
+                                                <td className={`text-center font-black font-num ${row.pAct >= 100 ? 'text-green-600' : 'text-orange-600'}`}>{row.pAct}%</td>
+                                                {row.monthly.slice(1).map((v, i) => <td key={i} className={`text-right font-num text-[9px] ${v > 0 ? 'bg-green-100 font-black shadow-inner' : 'text-slate-200'}`}>{v > 0 ? v.toLocaleString() : '-'}</td>)}
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {view === 'supply_map' && (
+                        <div className="bg-white rounded-lg border-2 border-black p-4 shadow-sm min-h-[80vh]">
+                            <div className="flex justify-between items-center mb-4 border-b-2 border-purple-100 pb-2">
+                                <h2 className="text-xl font-black text-slate-800 italic underline decoration-purple-500 decoration-4 uppercase tracking-tighter">GIS Supply Center v58</h2>
+                                <div className="flex gap-2">
+                                    <button onClick={() => document.getElementById('geo-input').click()} className="btn-st-purple text-[9px] uppercase shadow-md px-5 py-2 hover:bg-purple-700 transition-all active:scale-95">
+                                        <i className="fa-solid fa-earth-asia mr-2"></i>1. Load GeoJSON พื้นที่
+                                    </button>
+                                    <button onClick={() => document.getElementById('excel-input').click()} className="btn-st-green text-[9px] uppercase shadow-md px-5 py-2 hover:bg-green-500 transition-all active:scale-95">
+                                        <i className="fa-solid fa-file-import mr-2"></i>2. Sync ยอดส่งมอบ (Excel/JSON)
+                                    </button>
+                                    <input type="file" id="geo-input" className="hidden" accept=".geojson,.json" onChange={e => {
+                                        if(!e.target.files.length) return;
+                                        const r = new FileReader(); 
+                                        r.onload = (ev) => {
+                                            try {
+                                                const data = JSON.parse(new TextDecoder().decode(ev.target.result));
+                                                setGeoData(data);
+                                            } catch (err) {
+                                                alert("ไฟล์ GeoJSON รูปแบบไม่ถูกต้อง");
+                                            }
+                                        }; 
+                                        r.readAsArrayBuffer(e.target.files[0]);
+                                    }}/>
+                                    <input type="file" id="excel-input" className="hidden" multiple accept=".xlsx,.xls,.csv,.json,.geojson" onChange={e => handleMultiExcelSync(e.target.files)}/>
+                                </div>
+                            </div>
+                            <div id="map-container">
+                                <div id="gis-map" className="w-full h-full bg-slate-100 z-0"></div>
+                                <div className="absolute top-2 right-2 bg-white/95 p-3 rounded-lg border-2 border-black z-[1000] shadow-lg min-w-[160px]">
+                                    <h4 className="font-black text-[10px] mb-2 border-b border-gray-200 pb-1 uppercase italic text-purple-900">Map Status Panel</h4>
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Nodes Active:</span>
+                                            <span className="text-[12px] font-black text-purple-700 font-num">{Object.keys(supplyMapObj).length}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Geo Features:</span>
+                                            <span className="text-[12px] font-black text-green-600 font-num">{geoData?.features?.length || 0}</span>
+                                        </div>
+                                    </div>
+                                    {geoData && <div className="mt-2 text-[8px] text-emerald-600 font-black animate-pulse">● GEODATA CONNECTED</div>}
+                                    {!geoData && <div className="mt-2 text-[8px] text-red-500 font-black italic">! PLEASE LOAD GEOJSON</div>}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        try {
+            if (!window.React || !window.ReactDOM) {
+                window.__showBootError && window.__showBootError('ไม่พบ React/ReactDOM (อาจถูกบล็อกจาก CDN)');
+            } else {
+                const root = ReactDOM.createRoot(document.getElementById('root'));
+                root.render(<App />);
+            }
+        } catch (err) {
+            window.__showBootError && window.__showBootError(err?.message || String(err));
+            console.error(err);
+        }
+    </script>
+</body>
+</html>
