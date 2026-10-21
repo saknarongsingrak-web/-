@@ -194,8 +194,10 @@
         })();
     </script>
 
+    <script src="./dashboard-logic.js"></script>
     <script type="text/babel">
         const { useState, useMemo, useEffect, useRef } = React;
+        const { getAreaCode, buildAnnualSummary } = DashboardLogic;
 
         const App = () => {
             const [view, setView] = useState('supplier');
@@ -307,32 +309,8 @@
 
             const annualList = useMemo(() => {
                 if (view !== 'summary') return [];
-                const map = new Map();
-                ['supplier', 'farmer'].forEach(type => {
-                    for (let m = 1; m <= 12; m++) {
-                        const mKey = `${summaryYear}-${m}`;
-                        const rows = dataStore[type]?.[mKey] || [];
-                        const dbs = dbStore[type]?.[mKey] || [];
-                        rows.forEach(row => {
-                            const key = `${type}-${row.vendorCode}`;
-                            if (!map.has(key)) {
-                                const masterInfo = getVendorMetadata(type, row.vendorCode) || row;
-                                map.set(key, { ...masterInfo, typeShort: type === 'supplier' ? 'V' : 'F', monthly: Array(13).fill(0), planYear: 0 });
-                            }
-                            const totalM = row.days?.reduce((a, b) => (parseFloat(a) || 0) + (parseFloat(b) || 0), 0) || 0;
-                            map.get(key).monthly[m] = totalM;
-                            const monthlyDb = dbs.find(v => v.vendorCode === row.vendorCode);
-                            if (monthlyDb) map.get(key).planYear += (parseFloat(monthlyDb.planM) || 0);
-                        });
-                    }
-                });
-                return Array.from(map.values()).map(d => ({ 
-                    ...d, 
-                    total: d.monthly.reduce((a, b) => a + b, 0), 
-                    color: annualTags[`${d.typeShort}-${d.vendorCode}`] || d.color || 'white', 
-                    pAct: d.planYear > 0 ? ((d.monthly.reduce((a, b) => a + b, 0) / d.planYear) * 100).toFixed(1) : 0 
-                })).sort((a, b) => b.total - a.total);
-            }, [dataStore, dbStore, annualTags, summaryYear, view]);
+                return buildAnnualSummary({ dataStore, dbStore, annualTags, summaryYear, getVendorMetadata });
+            }, [dataStore, dbStore, annualTags, summaryYear, view, monthKey]);
 
             const sortedRows = useMemo(() => {
                 const rows = dataStore[view]?.[monthKey] || [];
@@ -376,7 +354,7 @@
                     
                     geoLayer.current = L.geoJSON(geoData, {
                         style: (feature) => {
-                            const code = String(feature.properties.code || feature.properties.รหัส || feature.properties.tam_code || "").trim();
+                            const code = getAreaCode(feature.properties);
                             const val = supplyMapObj[code]?.v || 0;
                             return {
                                 fillOpacity: val > 0 ? 0.8 : 0.2,
@@ -386,7 +364,7 @@
                             };
                         },
                         onEachFeature: (feature, layer) => {
-                            const code = String(feature.properties.code || feature.properties.รหัส || feature.properties.tam_code || "").trim();
+                            const code = getAreaCode(feature.properties);
                             const val = supplyMapObj[code]?.v || 0;
                             const name = feature.properties.name || feature.properties.ชื่อ || feature.properties.ADM3_TH || "ไม่ระบุชื่อ";
                             layer.bindPopup(`<div class="font-black text-xs"><b>${name}</b><br/><span class="text-purple-700">รหัส: ${code}</span><br/><span class="text-emerald-700">ส่งมอบสะสม: ${val.toLocaleString()} ตัน</span></div>`);
@@ -412,10 +390,9 @@
                                 const items = json.features ? json.features.map(f => f.properties) : (Array.isArray(json) ? json : [json]);
                                 items.forEach(item => {
                                     const findKey = (keys) => Object.keys(item).find(k => keys.some(p => k.toString().toLowerCase().includes(p)));
-                                    const codeKey = findKey(['รหัส', 'code', 'tam_code', 'adm3_pcode']);
                                     const valKey = findKey(['ตัน', 'qty', 'ton', 'น้ำหนัก', 'total', 'actual']);
                                     const nameKey = findKey(['ชื่อ', 'name', 'ตำบล', 'adm3_th']);
-                                    const code = String(item[codeKey] || "").trim().replace('TH', '');
+                                    const code = getAreaCode(item);
                                     if (code) newBatch[code] = { v: parseFloat(item[valKey] || 0), th: item[nameKey] || "" };
                                 });
                                 setSupplyMapObj(prev => ({...prev, ...newBatch}));
@@ -428,9 +405,8 @@
                                     const newBatch = {};
                                     json.forEach(row => {
                                         const findKey = (keys) => Object.keys(row).find(k => keys.some(p => k.toString().toLowerCase().includes(p)));
-                                        const codeKey = findKey(['รหัส', 'code', 'tam_code']);
                                         const valKey = findKey(['ตัน', 'qty', 'ton', 'น้ำหนัก', 'total']);
-                                        const code = String(row[codeKey] || "").trim().replace('TH', '');
+                                        const code = getAreaCode(row);
                                         const ton = parseFloat(row[valKey] || 0);
                                         if (code) newBatch[code] = { v: ton, th: row[findKey(['ชื่อ', 'name'])] || "" };
                                     });
